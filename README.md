@@ -1,4 +1,8 @@
-# OpenClass
+<p align="center">
+  <img src="brand/final/openclass.svg" alt="OpenClass logo: an open book" width="112">
+</p>
+
+<h1 align="center">OpenClass</h1>
 
 Courses with an AI teacher inside, on your own machine.
 
