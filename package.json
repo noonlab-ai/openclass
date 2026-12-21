@@ -22,8 +22,8 @@
   "scripts": {
     "test": "vitest run",
     "e2e": "npm run build && playwright test",
-    "build": "npm run build -w app",
-    "dev": "node bin/openclass.mjs serve & npm run dev -w app",
+    "build": "npm --prefix app run build",
+    "dev": "node bin/openclass.mjs serve & npm --prefix app run dev",
     "prepare": "node scripts/prepare.mjs"
   },
   "dependencies": {
