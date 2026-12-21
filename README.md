@@ -1,4 +1,8 @@
-# OpenClass
+<p align="center">
+  <img src="brand/final/openclass.svg" alt="OpenClass logo: an open book" width="112">
+</p>
+
+<h1 align="center">OpenClass</h1>
 
 Courses with an AI teacher inside, on your own machine.
 
@@ -32,8 +36,8 @@ built, then baked into plain Lottie.
 ## Install
 
 ```bash
-npx skills add lasharela/openclass        # the skill, for Claude Code or Codex
-npm install -g github:lasharela/openclass  # the app and the openclass command
+npx skills add noonlab-ai/openclass        # the skill, for Claude Code or Codex
+npm install -g github:noonlab-ai/openclass  # the app and the openclass command
 ```
 
 Needs Node 22 or newer.
@@ -50,7 +54,7 @@ Your courses are plain folders in `~/OpenClass`.
 ## Develop
 
 ```bash
-git clone https://github.com/lasharela/openclass && cd openclass
+git clone https://github.com/noonlab-ai/openclass && cd openclass
 npm install && npm link   # also builds the app
 npm test                  # unit tests
 npm run dev               # app with hot reload

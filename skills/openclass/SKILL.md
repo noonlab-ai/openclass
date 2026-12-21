@@ -9,7 +9,7 @@ A course app on the learner's own machine. **You are the teacher.** OpenClass ne
 thinking, the `openclass` command does the rest (course files, building scenes, checks, stills, the app, questions).
 
 Courses are folders in `~/OpenClass/<course>/`. If `openclass` is not on the PATH, install it once:
-`npm install -g github:lasharela/openclass`.
+`npm install -g github:noonlab-ai/openclass`.
 
 ## Commands
 
