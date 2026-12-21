@@ -1,11 +1,9 @@
+import type { CaptionLine, LessonFiles, Mark, Project, Quiz } from "@openclass/core/player"
+
 export type LessonStatus = "planned" | "scripted" | "built" | "broken"
 export type Lesson = { id: string; title: string; description?: string; status: LessonStatus; thumbnail?: string | null; quiz?: boolean; captions?: boolean }
 export type CourseSummary = { slug: string; title: string; description: string; kind: "generated" | "youtube"; lessons: Lesson[]; thumbnail?: string | null; openQuestions: number; broken?: boolean }
 export type Course = CourseSummary & { plan: string | null }
-export type SceneDef = { id: string; title?: string; start: number; end: number }
-export type Project = { title: string; fps: number; size: [number, number]; audio?: string | null; duration: number; fonts: string[]; scenes: SceneDef[] }
-/** A spot (w = h = 0) or box the learner marked on the paused frame, in frame pixels (1920×1080). */
-export type Mark = { x: number; y: number; w: number; h: number }
 export type Question = {
   id: string; lesson: string; at: number; text: string; marks?: Mark[]; status: "pending" | "working" | "answered"; asked: string
   /** "requested" and "making": the learner asked for a video; "later": the agent cannot make it yet. */
@@ -31,8 +29,6 @@ export const getProject = (slug: string, lesson: string) =>
     if (!Number.isFinite(p.duration) || p.duration <= 0) throw new Error("This lesson's project.json has no length yet. Ask your agent to run openclass build.")
     return { ...p, size: p.size ?? [1920, 1080], fonts: p.fonts ?? [] }
   })
-export type QuizQuestion = { q: string; choices: string[]; answer: number; why: string }
-export type Quiz = { questions: QuizQuestion[] }
 /** The lesson's quiz, or null when it has none (or its quiz.json is broken: `openclass check` reports that). */
 export const getQuiz = (slug: string, lesson: string): Promise<Quiz | null> =>
   fetch(`/api/courses/${slug}/lessons/${lesson}/quiz`).then(async (r) => {
@@ -54,13 +50,21 @@ export function events(on: (e: ServerEvent) => void): () => void {
   return () => es.close()
 }
 
-/** m:ss — the only time format the UI shows. */
-export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`
-
 /** A course file's URL (thumbnails are course-relative paths). */
 export const fileUrl = (slug: string, rel: string) => `/files/${slug}/${rel}`
 
-export type CaptionLine = { text: string; start: number; end: number }
+/** Where the local server keeps a lesson's files. Scenes are never cached: the agent rebuilds them while you watch. */
+export const lessonFiles = (slug: string, lesson: string): LessonFiles => {
+  const dir = `/files/${slug}/lessons/${lesson}`
+  return {
+    canvaskit: (f) => `/canvaskit/${f}`,
+    font: (f) => `/fonts/${f}`,
+    audio: (f) => `${dir}/${f}`,
+    scene: (id) => `${dir}/scenes/${id}/lottie.json?v=${Date.now()}`,
+    asset: (id, f) => `${dir}/scenes/${id}/${f}`,
+  }
+}
+
 /** The spoken lines of a lesson (from its timing.json), or [] when it has none or the file is unreadable. Fetch only when the lesson lists `captions`. */
 export const getCaptions = (slug: string, lesson: string): Promise<CaptionLine[]> =>
   fetch(`/files/${slug}/lessons/${lesson}/timing.json`)

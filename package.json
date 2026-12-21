@@ -4,6 +4,10 @@
   "description": "Animated courses on any topic, made and taught by your own AI agent, on your own machine.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
+  "workspaces": [
+    "app",
+    "packages/core"
+  ],
   "bin": {
     "openclass": "bin/openclass.mjs"
   },
@@ -50,6 +54,7 @@
   },
   "files": [
     "bin",
+    "packages/core",
     "core",
     "engine",
     "server",

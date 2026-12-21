@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { clock, LottiePlayer, QuizOverlay, UpNext, type CaptionLine, type Mark, type NextLesson, type PlayerHandle, type Project, type Quiz, type QuizResult } from "@openclass/core/player"
 import { CircleCheckIcon, ListChecksIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useNavigate, useParams, useSearchParams } from "react-router"
@@ -6,14 +7,11 @@ import { AskPanel } from "@/components/AskPanel"
 import { CourseSummaryCard } from "@/components/CourseSummaryCard"
 import { lastLessonKey } from "@/pages/Course"
 import { Header } from "@/components/Header"
-import { LottiePlayer, type PlayerHandle } from "@/components/LottiePlayer"
-import { QuizOverlay } from "@/components/QuizOverlay"
-import { UpNext, type NextLesson } from "@/components/UpNext"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ask, clock, fileUrl, type Mark, getCaptions, getCourse, getListener, getProject, getQuestions, getQuiz, requestVideo, type CaptionLine, type Course, type Project, type Question, type Quiz } from "@/lib/api"
-import { readQuizResult, readWatched, saveLessonState, saveQuizResult, saveWatched, type QuizResult } from "@/lib/progress"
+import { ask, fileUrl, getCaptions, getCourse, getListener, getProject, getQuestions, getQuiz, lessonFiles, requestVideo, type Course, type Question } from "@/lib/api"
+import { readQuizResult, readWatched, saveLessonState, saveQuizResult, saveWatched } from "@/lib/progress"
 
 /** "## grid" sections of script.md → { grid: "first sentence…" } */
 function parseScript(md: string): Record<string, string> {
@@ -99,6 +97,7 @@ export function LessonPage() {
     saveLessonState(slug, lesson, done ? "done" : "progress")
   }, [project, quiz, quizResult, watched, slug, lesson])
 
+  const files = useMemo(() => lessonFiles(slug, lesson), [slug, lesson])
   const info = course?.lessons.find((l) => l.id === lesson)
   const title = info?.title ?? lesson
   const current = project?.scenes.find((s) => time >= s.start && time < s.end)?.id
@@ -125,7 +124,7 @@ export function LessonPage() {
           {project && (
             <LottiePlayer
               ref={player}
-              base={`/files/${slug}/lessons/${lesson}`}
+              files={files}
               project={project}
               lines={lines}
               initialTime={time}

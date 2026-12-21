@@ -1,0 +1,46 @@
+{
+  "name": "@openclass/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What the local OpenClass app and the OpenClass website share: the course format and the player.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "exports": {
+    "./player": "./player/index.ts",
+    "./ui/button": "./player/ui/button.tsx",
+    "./ui/slider": "./player/ui/slider.tsx",
+    "./ui/tooltip": "./player/ui/tooltip.tsx"
+  },
+  "peerDependencies": {
+    "canvaskit-wasm": "^0.41.1",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.85.0",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "canvaskit-wasm": {
+      "optional": true
+    },
+    "class-variance-authority": {
+      "optional": true
+    },
+    "cn": {
+      "optional": true
+    },
+    "lucide-react": {
+      "optional": true
+    },
+    "radix-ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  }
+}
