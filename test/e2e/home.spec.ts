@@ -26,7 +26,7 @@ test("thumbnails show on the course card and the lesson row", async ({ page }) =
   await page.goto("/")
   const img = page.getByRole("link", { name: /^LoRA, visually/ }).getByTestId("course-thumbnail")
   await expect(img).toBeVisible()
-  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1920)
   await page.getByRole("link", { name: /^LoRA, visually/ }).click()
   await expect(page.getByRole("navigation", { name: "Lessons" }).getByTestId("lesson-thumbnail")).toBeVisible()
 })

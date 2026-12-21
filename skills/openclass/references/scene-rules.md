@@ -89,7 +89,7 @@ from the stills it has seen. A good thumbnail is a fully built picture of the le
 reads at card size (≈ 320 px wide): one strong object, few words, no half-drawn parts, no chapter title card.
 
 ```bash
-openclass thumb <course> <lesson> <scene> <frame>   # → lessons/<id>/thumbnail.png (960×540), recorded in project.json
+openclass thumb <course> <lesson> <scene> <frame>   # → lessons/<id>/thumbnail.png (1920×1080), recorded in project.json
 ```
 
 The course card shows `thumbnail.png` in the course folder if there is one, else the first lesson's.
