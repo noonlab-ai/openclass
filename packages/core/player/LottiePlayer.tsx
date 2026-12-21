@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import CanvasKitInit, { type CanvasKit, type Surface } from "canvaskit-wasm/full"
-import { CaptionsIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { CaptionsIcon, LoaderCircleIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon } from "lucide-react"
 import { cn } from "cn"
 import { AudioClock } from "./clock"
-import { loadFonts, loadScene, localFrame, sceneAt, type Scene } from "./scenes"
+import { loadFonts, loadScene, localFrame, sceneAt, streamScenes } from "./scenes"
 import { clock, type CaptionLine, type LessonFiles, type Mark, type Project } from "./types"
 import { Button } from "./ui/button"
 import { Slider } from "./ui/slider"
@@ -71,6 +71,10 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
   const [ready, setReady] = useState(false)
   const [loading, setLoading] = useState(true)
   const [playing, setPlaying] = useState(false)
+  /** The learner wants it to play. The clock may still be held back: by the browser, the audio, or a late scene. */
+  const want = useRef(false)
+  const held = useRef(false)
+  const [waiting, setWaiting] = useState(false)
   const [time, setTime] = useState(initialTime)
   const [sceneError, setSceneError] = useState<string | null>(null)
   const [fatal, setFatal] = useState<string | null>(null)
@@ -99,28 +103,38 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
   }, [project.duration])
   const pause = useCallback(() => {
     const c = clockRef.current
-    if (!c?.playing) return
+    if (!c || !want.current) return
+    want.current = held.current = false
     c.pause()
     setPlaying(false)
+    setWaiting(false)
     cb.current.onPause?.(c.now())
   }, [])
   const marksRef = useRef({ marks, onMarksChange })
   useLayoutEffect(() => { marksRef.current = { marks, onMarksChange } })
   const play = useCallback(() => {
     const c = clockRef.current
-    if (!c || c.playing) return
+    if (!c || c.playing || held.current) return
+    want.current = true
     if (marksRef.current.marks.length) marksRef.current.onMarksChange?.([])
     ended.current = false
     void c.play()
     setPlaying(true)
   }, [])
+  /** Pause, or play. A start the browser holds back is tried again, not paused. */
+  const toggle = useCallback(() => {
+    const c = clockRef.current
+    if (c && want.current && (c.playing || held.current || c.ctx.state === "running")) pause()
+    else play()
+  }, [pause, play])
   useImperativeHandle(ref, () => ({ seek, pause, play, time: () => clockRef.current?.now() ?? 0 }), [seek, pause, play])
 
   const autoPlayRef = useRef(autoPlay)
   useEffect(() => {
     let cancelled = false, raf = 0
     let surface: Surface | null = null
-    let scenes: Scene[] = []
+    let stream: ReturnType<typeof streamScenes> | null = null
+    want.current = held.current = false
     const clk = new AudioClock(project.duration)
     clk.rate = speedRef.current
     clockRef.current = clk
@@ -128,6 +142,7 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
     const finish = () => {
       if (cancelled || ended.current) return
       ended.current = true
+      want.current = held.current = false
       clk.pause(); clk.seek(project.duration)
       dirty.current = true
       setPlaying(false)
@@ -139,12 +154,18 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
     clk.onEnded = finish // the voice track ran out (can beat the frame loop to the end)
     ;(async () => {
       try {
-        const ck = await canvasKit(files)
-        const fonts = await loadFonts(files, project.fonts ?? [])
-        if (project.audio) await clk.load(files.audio(project.audio)).catch(() => {})
-        const loaded = await Promise.all(project.scenes.map((s) => loadScene(ck, files, s, fonts)))
-        if (cancelled) return loaded.forEach((s) => s.anim?.delete())
-        scenes = loaded
+        if (project.audio) void clk.load(files.audio(project.audio)).catch(() => {}) // no voice: the lesson still plays
+        const [ck, fonts] = await Promise.all([canvasKit(files), loadFonts(files, project.fonts ?? [])])
+        if (cancelled) return
+        await new Promise<void>((first) => {
+          stream = streamScenes(project.scenes, (s) => loadScene(ck, files, s, fonts), () => clk.now(), () => {
+            dirty.current = true
+            if (!sceneAt(stream!.scenes, clk.now())?.pending) first()
+          })
+          if (!project.scenes.length) first()
+        })
+        if (cancelled) return
+        const { scenes, need } = stream!
         const el = canvasRef.current!
         surface = ck.MakeWebGLCanvasSurface(el) ?? ck.MakeSWCanvasSurface(el)
         if (!surface) throw new Error("This browser could not start the player (no WebGL).")
@@ -153,7 +174,8 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
           // The browser may hold the AudioContext back (no user gesture yet): then fall back to the Play button.
           play()
           window.setTimeout(() => {
-            if (cancelled || clk.playing || clockRef.current !== clk) return
+            if (cancelled || clk.playing || held.current || clk.ctx.state === "running" || clockRef.current !== clk) return
+            want.current = false
             clk.pause()
             setPlaying(false)
           }, 1500)
@@ -167,6 +189,20 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
           if (clk.playing && t >= project.duration - 1e-3) { finish(); t = clk.now() }
           if (t !== last || dirty.current) {
             const s = sceneAt(scenes, Math.min(t, project.duration - 1e-3))
+            if (s?.pending) {
+              // Not here yet: keep the last picture and hold the voice, so the two never drift apart.
+              need(s)
+              if (clk.playing) { clk.pause(); held.current = true }
+              setWaiting(true)
+              const now = clk.now()
+              if (Math.floor(now * 4) !== lastShown) { lastShown = Math.floor(now * 4); setTime(now); cb.current.onTime?.(now) }
+              dirty.current = false
+              last = now
+              raf = requestAnimationFrame(loop)
+              return
+            }
+            setWaiting(false)
+            if (held.current) { held.current = false; if (want.current) void clk.play() }
             const c = surface!.getCanvas()
             c.clear(paper)
             if (s?.anim) {
@@ -196,7 +232,7 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
       cancelAnimationFrame(raf)
       clk.pause()
       void clk.ctx.close()
-      scenes.forEach((s) => s.anim?.delete())
+      stream?.stop()
       surface?.delete()
       clockRef.current = null
       setReady(false)
@@ -255,12 +291,11 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
       const tag = (e.target as HTMLElement)?.tagName
       if (e.code !== "Space" || locked.current || tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable) return
       e.preventDefault()
-      if (clockRef.current?.playing) pause()
-      else play()
+      toggle()
     }
     window.addEventListener("keydown", key)
     return () => window.removeEventListener("keydown", key)
-  }, [play, pause])
+  }, [toggle])
 
   const cur = project.scenes.find((s) => time >= s.start && time < s.end)
   const chapter = cur ? cur.title || null : null
@@ -276,7 +311,12 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
         onMouseLeave={() => { window.clearTimeout(idleTimer.current); setActive(false) }}
         className={cn("relative aspect-video w-full [container-type:inline-size] overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm", full && "rounded-none border-0 shadow-none", playing && !active && "cursor-none [&_canvas]:cursor-none")}
       >
-        <canvas ref={canvasRef} width={1920} height={1080} className="size-full cursor-pointer" onClick={() => (clockRef.current?.playing ? pause() : play())} />
+        <canvas ref={canvasRef} width={1920} height={1080} className="size-full cursor-pointer" onClick={toggle} />
+        {waiting && !loading && !fatal && (
+          <div data-testid="waiting" role="status" aria-label="Loading" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <LoaderCircleIcon className="size-14 animate-spin text-black/45" />
+          </div>
+        )}
         {(loading || sceneError || fatal) && (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
             {fatal ?? sceneError ?? "Loading…"}
