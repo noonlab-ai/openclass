@@ -237,3 +237,12 @@ test("captions: no CC button for a lesson without timing.json, and in full scree
   await expect(page.getByTestId("caption")).toHaveText("First spoken line.");
   expect(await size()).toBeGreaterThan(small); // scales with the video
 });
+
+test("on a phone the time stays on one line and the controls fit", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/c/lora-math/01-math-tour?t=30");
+  await expect(page.locator('[data-ready="1"]')).toBeVisible();
+  expect((await page.getByTestId("time").boundingBox())!.height).toBeLessThan(26);
+  const video = (await page.getByTestId("video").boundingBox())!, full = (await page.getByTestId("fullscreen").boundingBox())!;
+  expect(full.x + full.width).toBeLessThanOrEqual(video.x + video.width);
+});

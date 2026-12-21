@@ -330,7 +330,7 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
         )}
         {!playing && !loading && !fatal && !started && (
           <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="flex size-20 items-center justify-center rounded-full bg-black/55 text-white shadow-lg [&_svg]:size-9"><PlayIcon className="translate-x-0.5" /></div>
+            <div className="flex size-14 items-center justify-center rounded-full bg-black/55 text-white shadow-lg sm:size-20 [&_svg]:size-6 sm:[&_svg]:size-9"><PlayIcon className="translate-x-0.5" /></div>
           </div>
         )}
         {cc && hasLines && (() => {
@@ -375,12 +375,12 @@ export function LottiePlayer({ files, project, lines = [], markers = [], initial
               </Tooltip>
             ))}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="@container flex items-center gap-3">
             <Button size="icon" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => (playing ? pause() : play())} aria-label={playing ? "Pause" : "Play"}>
               {playing ? <PauseIcon /> : <PlayIcon />}
             </Button>
-            <span data-testid="time" className="text-sm tabular-nums">{`${clock(time)} / ${clock(d)}`}</span>
-            {chapter && <span className="truncate text-sm text-white/80">· {chapter}</span>}
+            <span data-testid="time" className="text-sm whitespace-nowrap tabular-nums">{`${clock(time)} / ${clock(d)}`}</span>
+            {chapter && <span className="hidden truncate text-sm text-white/80 @md:inline">· {chapter}</span>}
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <Button
                 variant="ghost" size="sm" data-testid="speed" onClick={nextSpeed}

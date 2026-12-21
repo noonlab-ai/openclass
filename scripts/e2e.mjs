@@ -1,10 +1,12 @@
 // The browser tests, one Playwright run per test file, side by side: each has its own server and home.
 // Arguments go to Playwright (for example: npm run e2e -- -g captions).
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 
-const queue = readdirSync("test/e2e").filter((f) => f.endsWith(".spec.ts")).map((file, i) => ({ file, port: 3399 + i }));
+const queue = readdirSync("test/e2e").filter((f) => f.endsWith(".spec.ts"))
+  .sort((a, b) => statSync(`test/e2e/${b}`).size - statSync(`test/e2e/${a}`).size) // the longest first, so none is left running alone
+  .map((file, i) => ({ file, port: 3399 + i }));
 const args = process.argv.slice(2);
 const failed = [];
 
