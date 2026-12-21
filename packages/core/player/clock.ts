@@ -26,9 +26,10 @@ export class AudioClock {
     this.duration = duration;
   }
 
+  private loading: Promise<void> | null = null; // the whole track, still on its way
+
+  /** Playback can start at once: until the whole track is here, the voice streams from the <audio> element. */
   async load(url: string) {
-    this.buffer = await this.decode(url);
-    this.duration = Math.max(this.duration, this.buffer.duration);
     const el = new Audio(url);
     el.preload = "auto";
     el.onended = () => {
@@ -39,6 +40,12 @@ export class AudioClock {
       this.onEnded();
     };
     this.el = el;
+    const p = this.decode(url).then((b) => {
+      this.buffer = b;
+      this.duration = Math.max(this.duration, b.duration);
+    }).finally(() => { this.loading = null; });
+    this.loading = p;
+    await p;
   }
 
   /** Change the speed; playback continues from the same moment. */
@@ -108,7 +115,7 @@ export class AudioClock {
     await this.ctx.resume();
     if (this.playing || token !== this.startToken) return; // paused while the browser held the start back
     const el = this.el;
-    if (this.rate !== 1 && el && this.offset < this.duration - 0.05) {
+    if ((this.rate !== 1 || (!this.buffer && this.loading)) && el && this.offset < this.duration - 0.05) {
       el.currentTime = this.offset;
       el.playbackRate = this.rate;
       el.preservesPitch = true;
@@ -123,6 +130,10 @@ export class AudioClock {
         return;
       }
       // the browser refused the element: play the buffer at this speed (pitch changes, but voice and picture stay together)
+      if (!this.buffer && this.loading) {
+        await this.loading.catch(() => {});
+        if (token !== this.startToken) return;
+      }
     }
     if (this.buffer) {
       const src = this.ctx.createBufferSource();
