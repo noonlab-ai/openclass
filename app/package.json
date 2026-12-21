@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
+    "@openclass/core": "*",
     "@tailwindcss/vite": "^4",
     "canvaskit-wasm": "^0.41.1",
     "class-variance-authority": "^0.7.1",

@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import CanvasKitInit, { type CanvasKit, type Surface } from "canvaskit-wasm/full"
 import { CaptionsIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Slider } from "@/components/ui/slider"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { clock, type CaptionLine, type Mark, type Project } from "@/lib/api"
-import { cn } from "@/lib/utils"
-import { AudioClock } from "@/player/clock"
-import { loadFonts, loadScene, localFrame, sceneAt, type Scene } from "@/player/scenes"
+import { cn } from "cn"
+import { AudioClock } from "./clock"
+import { loadFonts, loadScene, localFrame, sceneAt, type Scene } from "./scenes"
+import { clock, type CaptionLine, type LessonFiles, type Mark, type Project } from "./types"
+import { Button } from "./ui/button"
+import { Slider } from "./ui/slider"
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip"
 
 let ckPromise: Promise<CanvasKit> | null = null
-const canvasKit = () => (ckPromise ??= CanvasKitInit({ locateFile: (f: string) => `/canvaskit/${f}` }))
+const canvasKit = (files: LessonFiles) => (ckPromise ??= CanvasKitInit({ locateFile: files.canvaskit }))
 
 export type PlayerHandle = { seek: (t: number) => void; pause: () => void; play: () => void; time: () => number }
 export type Marker = { id: string; at: number; label?: string }
@@ -34,7 +34,7 @@ export function captionAt(lines: CaptionLine[], t: number): CaptionLine | null {
 }
 
 type Props = {
-  base: string
+  files: LessonFiles
   project: Project
   /** Spoken lines with times (timing.json); the CC button shows only when there are some. */
   lines?: CaptionLine[]
@@ -59,7 +59,7 @@ type Props = {
 }
 
 /** Live Lottie playback: one CanvasKit surface, every frame draws the scene at the clock's time. */
-export function LottiePlayer({ base, project, lines = [], markers = [], initialTime = 0, onTime, onPause, onMarker, onEnded, autoPlay, overlay, marks = [], onMarksChange, poster, ref, className }: Props) {
+export function LottiePlayer({ files, project, lines = [], markers = [], initialTime = 0, onTime, onPause, onMarker, onEnded, autoPlay, overlay, marks = [], onMarksChange, poster, ref, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [speed, setSpeed] = useState(savedSpeed)
@@ -139,10 +139,10 @@ export function LottiePlayer({ base, project, lines = [], markers = [], initialT
     clk.onEnded = finish // the voice track ran out (can beat the frame loop to the end)
     ;(async () => {
       try {
-        const ck = await canvasKit()
-        const fonts = await loadFonts(project.fonts ?? [])
-        if (project.audio) await clk.load(`${base}/${project.audio}`).catch(() => {})
-        const loaded = await Promise.all(project.scenes.map((s) => loadScene(ck, base, s, fonts)))
+        const ck = await canvasKit(files)
+        const fonts = await loadFonts(files, project.fonts ?? [])
+        if (project.audio) await clk.load(files.audio(project.audio)).catch(() => {})
+        const loaded = await Promise.all(project.scenes.map((s) => loadScene(ck, files, s, fonts)))
         if (cancelled) return loaded.forEach((s) => s.anim?.delete())
         scenes = loaded
         const el = canvasRef.current!
@@ -201,7 +201,7 @@ export function LottiePlayer({ base, project, lines = [], markers = [], initialT
       clockRef.current = null
       setReady(false)
     }
-  }, [base, project]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [files, project]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeSpeed = useCallback((v: number) => {
     speedRef.current = v

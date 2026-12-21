@@ -4,6 +4,10 @@
   "description": "Animated courses on any topic, made and taught by your own AI agent, on your own machine.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
+  "workspaces": [
+    "app",
+    "packages/core"
+  ],
   "bin": {
     "openclass": "bin/openclass.mjs"
   },
@@ -18,8 +22,8 @@
   "scripts": {
     "test": "vitest run",
     "e2e": "npm run build && playwright test",
-    "build": "npm --prefix app run build",
-    "dev": "node bin/openclass.mjs serve & npm --prefix app run dev",
+    "build": "npm run build -w app",
+    "dev": "node bin/openclass.mjs serve & npm run dev -w app",
     "prepare": "node scripts/prepare.mjs"
   },
   "dependencies": {
@@ -50,6 +54,7 @@
   },
   "files": [
     "bin",
+    "packages/core",
     "core",
     "engine",
     "server",

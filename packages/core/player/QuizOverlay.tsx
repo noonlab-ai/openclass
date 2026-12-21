@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CircleCheckIcon, CircleXIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import type { Quiz } from "@/lib/api"
-import type { QuizResult } from "@/lib/progress"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
+import type { Quiz, QuizResult } from "./types"
+import { Button } from "./ui/button"
 
 const typing = (t: EventTarget | null) => {
   const el = t as HTMLElement | null

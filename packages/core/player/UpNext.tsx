@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { PartyPopperIcon, PlayIcon, RotateCcwIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "./ui/button"
 
 const SECONDS = 5
 const R = 26, C = 2 * Math.PI * R

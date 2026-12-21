@@ -1,7 +1,7 @@
 // What the learner has done, kept in localStorage (per browser). The lesson page writes; the lists read.
+import type { QuizResult } from "@openclass/core/player"
 
 export type LessonState = "todo" | "progress" | "done"
-export type QuizResult = "done" | "skipped"
 
 export const watchedKey = (slug: string, lesson: string) => `openclass:watched:${slug}/${lesson}`
 export const quizKey = (slug: string, lesson: string) => `openclass:quiz:${slug}/${lesson}`

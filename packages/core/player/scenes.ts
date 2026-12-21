@@ -1,23 +1,22 @@
 // Scene loading for the browser player (ported from Ribbler Studio's player, minus sfx, endings and platforms).
 import type { CanvasKit, ManagedSkottieAnimation } from "canvaskit-wasm/full"
-import type { SceneDef } from "@/lib/api"
+import type { LessonFiles, SceneDef } from "./types"
 
 export type Scene = SceneDef & { anim: ManagedSkottieAnimation | null; error?: string }
 
 /** Fonts are shared by every scene; Skottie matches the embedded family names. */
-export async function loadFonts(names: string[]): Promise<Record<string, ArrayBuffer>> {
+export async function loadFonts(files: LessonFiles, names: string[]): Promise<Record<string, ArrayBuffer>> {
   const out: Record<string, ArrayBuffer> = {}
   await Promise.all(names.map(async (f) => {
-    const r = await fetch(`/fonts/${f}`)
+    const r = await fetch(files.font(f))
     if (r.ok) out[`font:${f}`] = await r.arrayBuffer()
   }))
   return out
 }
 
-export async function loadScene(ck: CanvasKit, base: string, def: SceneDef, fonts: Record<string, ArrayBuffer>): Promise<Scene> {
-  const dir = `${base}/scenes/${def.id}`
+export async function loadScene(ck: CanvasKit, files: LessonFiles, def: SceneDef, fonts: Record<string, ArrayBuffer>): Promise<Scene> {
   const scene: Scene = { ...def, anim: null }
-  const res = await fetch(`${dir}/lottie.json?v=${Date.now()}`)
+  const res = await fetch(files.scene(def.id))
   if (!res.ok) return { ...scene, error: "This scene is not built yet." }
   let doc: { assets?: { p?: string; layers?: unknown; e?: number }[] }
   try {
@@ -26,8 +25,9 @@ export async function loadScene(ck: CanvasKit, base: string, def: SceneDef, font
     return { ...scene, error: "This scene could not be loaded." }
   }
   const assets: Record<string, ArrayBuffer> = { ...fonts }
-  await Promise.all((doc.assets ?? []).filter((a) => a.p && !a.layers && !a.e && !a.p.startsWith("data:")).map(async (a) => {
-    const r = await fetch(`${dir}/${a.p}`)
+  const { asset } = files
+  if (asset) await Promise.all((doc.assets ?? []).filter((a) => a.p && !a.layers && !a.e && !a.p.startsWith("data:")).map(async (a) => {
+    const r = await fetch(asset(def.id, a.p!))
     if (r.ok) assets[a.p!] = await r.arrayBuffer()
   }))
   const anim = ck.MakeManagedAnimation(JSON.stringify(doc), assets)
