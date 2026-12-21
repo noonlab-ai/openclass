@@ -48,7 +48,7 @@ describe("engine", () => {
     expect(file).toBe(join(dir, "thumbnail.png"));
     const png = readFileSync(file);
     expect(png.subarray(1, 4).toString()).toBe("PNG");
-    expect(png.readUInt32BE(16)).toBe(960); // width
+    expect(png.readUInt32BE(16)).toBe(1920); // full size: it is also the poster on the large player
     expect(JSON.parse(readFileSync(join(dir, "project.json"), "utf8")).thumbnail).toEqual({ scene: "outer", frame: 300 });
   }, 60_000);
 });

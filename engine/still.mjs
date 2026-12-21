@@ -61,9 +61,9 @@ export async function stills(dir, sceneId, frames = [], { sheet = false, scale =
   return files;
 }
 
-/** The lesson's thumbnail: one LOCAL frame of a scene at 960×540 → <lesson>/thumbnail.png; recorded in project.json. */
+/** The lesson's thumbnail: one LOCAL frame of a scene at full size (it is also the player's poster) → <lesson>/thumbnail.png; recorded in project.json. */
 export async function thumbnail(dir, sceneId, frame) {
-  const [file] = await stills(dir, sceneId, [frame], { scale: 0.5 });
+  const [file] = await stills(dir, sceneId, [frame], { scale: 1 });
   const out = join(dir, "thumbnail.png");
   writeFileSync(out, readFileSync(file));
   const pj = join(dir, "project.json");
