@@ -1,4 +1,4 @@
-// npm "prepare": a git install (npm i -g github:lasharela/openclass) has no built app; build it once.
+// npm "prepare": a git install (npm i -g github:noonlab-ai/openclass) has no built app; build it once.
 import { existsSync } from "node:fs";
 import { execSync } from "node:child_process";
 if (!existsSync("app/dist/index.html") && existsSync("app/package.json")) {
