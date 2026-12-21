@@ -18,7 +18,7 @@ function LessonRoute() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider defaultTheme="light">
+    <ThemeProvider defaultTheme="system">
       <TooltipProvider>
         <BrowserRouter>
           <Routes>

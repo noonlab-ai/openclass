@@ -22,6 +22,8 @@ const post = (url: string, body: unknown) => fetch(url, { method: "POST", header
 export const getCourses = () => fetch("/api/courses").then((r) => json<CourseSummary[]>(r))
 export const getCourse = (slug: string) => fetch(`/api/courses/${slug}`).then((r) => json<Course>(r))
 export const createCourse = (b: { title: string; description: string }) => post("/api/courses", b).then((r) => json<{ slug: string }>(r))
+export type ExportResult = { url: string; lessons: string[]; skipped: { id: string; problems: string[] }[]; notes: string[] }
+export const exportCourse = (slug: string) => post(`/api/courses/${slug}/export`, {}).then((r) => json<ExportResult>(r))
 export const getProject = (slug: string, lesson: string) =>
   fetch(`/api/courses/${slug}/lessons/${lesson}/project`).then((r) => json<Project>(r)).then((p) => {
     if (!p || !Array.isArray(p.scenes) || !p.scenes.every((s) => s && typeof s.id === "string" && Number.isFinite(s.start) && Number.isFinite(s.end)))

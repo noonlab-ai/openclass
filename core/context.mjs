@@ -8,7 +8,15 @@ export function questionContext(home, slug, lesson, at) {
   try { scenes = JSON.parse(readFileSync(join(dir, "project.json"), "utf8")).scenes ?? []; } catch {}
   const s = scenes.find((x) => at >= x.start && at < x.end) ?? scenes.at(-1);
   if (!s) return { scene: null, sceneAt: null, script: "" };
-  return { scene: s.id, sceneAt: Math.round(Math.max(0, Math.min(at, s.end) - s.start) * 10) / 10, script: section(dir, s.id) };
+  return { scene: s.id, sceneAt: Math.round(Math.max(0, Math.min(at, s.end) - s.start) * 10) / 10, script: section(dir, s.id) || spoken(dir, s) };
+}
+
+/** What is said during a scene, from the captions: imported lessons have no script.md. */
+function spoken(dir, scene) {
+  try {
+    const { lines } = JSON.parse(readFileSync(join(dir, "timing.json"), "utf8"));
+    return lines.filter((l) => l.start >= scene.start && l.start < scene.end).map((l) => l.text).join(" ");
+  } catch { return ""; }
 }
 
 /** The narration of scene `id`: its `## <id>` section of the lesson's script.md ("" when none). */

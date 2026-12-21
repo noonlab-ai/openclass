@@ -13,9 +13,9 @@ function lottieOk(f) {
   return ok;
 }
 
-/** planned: no script yet · scripted: script, not every scene built · built: every scene has a valid lottie.json · broken: bad JSON */
+/** planned: no script yet (an imported lesson has none either, but it has its scenes) · scripted: script, not every scene built · built: every scene has a valid lottie.json · broken: bad JSON */
 export function lessonStatus(dir) {
-  if (!existsSync(join(dir, "script.md"))) return "planned";
+  if (!existsSync(join(dir, "script.md")) && !existsSync(join(dir, "project.json"))) return "planned";
   let project;
   try {
     project = JSON.parse(readFileSync(join(dir, "project.json"), "utf8"));
