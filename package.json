@@ -21,7 +21,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "e2e": "npm run build && playwright test",
+    "e2e": "npm run build && node scripts/e2e.mjs",
     "build": "npm --prefix app run build",
     "dev": "node bin/openclass.mjs serve & npm --prefix app run dev",
     "prepare": "node scripts/prepare.mjs"

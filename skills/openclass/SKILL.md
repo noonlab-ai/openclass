@@ -30,6 +30,8 @@ Courses are folders in `~/OpenClass/<course>/`. If `openclass` is not on the PAT
 - `openclass next` / `openclass answer <course> <id>` — wait for a question / send the answer (`--suggest-video` offers a video)
 - `openclass video <course> <id> --later` — a video request you cannot make yet
 - `openclass list` — courses and lessons
+- `openclass export <course> [lesson] [--out F]` — save the finished lessons as one `.oclass` file to share; it lists the lessons it left out and why
+- `openclass import <file.oclass>` — add a shared course
 
 ## Answering questions
 

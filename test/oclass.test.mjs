@@ -8,7 +8,7 @@ import { listCourses, readCourse } from "../core/home.mjs";
 import { questionContext } from "../core/context.mjs";
 import { exportCourse, importCourse } from "../core/oclass.mjs";
 import { checkLesson, familyName } from "../engine/check.mjs";
-import { layout, writeWav } from "../engine/layout.mjs";
+import { giveVoice } from "./voiced.mjs";
 import { FONTS, LIMITS, pngSize, validateLottie, validateManifest } from "../packages/core/format.mjs";
 import { openPackage } from "../packages/core/package.mjs";
 
@@ -20,12 +20,7 @@ const LESSON = "01-math-tour";
 function makeHome() {
   const home = tmp("exp"), cdir = join(home, "lora-math"), dir = join(cdir, "lessons", LESSON);
   cpSync("examples/lora-math", cdir, { recursive: true });
-  const project = readJson(join(dir, "project.json"));
-  const s = project.scenes[0], rate = 24000;
-  writeWav(join(dir, "scenes", s.id, "voice.wav"), Float32Array.from({ length: rate }, (_, i) => Math.sin(i / 5) * 0.5), rate);
-  writeFileSync(join(dir, "scenes", s.id, "voice.json"), JSON.stringify({ text: "One thing. Then another.", seconds: 1 }));
-  layout(dir, project);
-  writeFileSync(join(dir, "project.json"), JSON.stringify(project));
+  giveVoice(dir);
   const course = readJson(join(cdir, "course.json"));
   course.lessons = [{ ...course.lessons.find((l) => l.id === LESSON), description: "The maths." }, { id: "02-next", title: "Next" }];
   course.published = { id: "c1", url: "https://example.test/c/c1", lessons: { [LESSON]: "l1", "02-next": "l2" } };
