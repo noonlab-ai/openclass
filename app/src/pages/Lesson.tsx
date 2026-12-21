@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router"
 import { AskPanel } from "@/components/AskPanel"
 import { CourseSummaryCard } from "@/components/CourseSummaryCard"
 import { lastLessonKey } from "@/pages/Course"
+import { ExportButton } from "@/components/ExportButton"
 import { Header } from "@/components/Header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -116,7 +117,7 @@ export function LessonPage() {
   const quizState = overlay === "quiz" ? "current" : quizResult ? "done" : "todo"
   return (
     <div className="min-h-svh">
-      <Header trail={<><a href="#about" className="truncate hover:text-foreground">{course?.title ?? slug}</a><span>/</span><span className="truncate text-foreground">{title}</span></>} />
+      <Header trail={<><a href="#about" className="truncate hover:text-foreground">{course?.title ?? slug}</a><span>/</span><span className="truncate text-foreground">{title}</span></>} actions={<ExportButton slug={slug} />} />
       <main className="mx-auto grid max-w-[1600px] gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
           {error && <Alert variant="destructive"><AlertTitle>Could not open this lesson</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
@@ -158,7 +159,7 @@ export function LessonPage() {
                     key={s.id}
                     type="button"
                     data-state={state}
-                    title={script[s.id]}
+                    title={script[s.id] ?? (lines.filter((l) => l.start >= s.start && l.start < s.end).map((l) => l.text).join(" ") || undefined)}
                     onClick={() => seekTo(s.start)}
                     className={cn("flex cursor-pointer items-center gap-2 rounded-lg bg-card px-3 py-1.5 text-sm ring-1 ring-foreground/10 transition-colors hover:bg-chip", state === "current" && "bg-warning/15 ring-warning/60 hover:bg-warning/20")}
                   >

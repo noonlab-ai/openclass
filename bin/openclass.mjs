@@ -18,6 +18,8 @@ const HELP = `OpenClass: courses with an AI teacher inside, on your own machine.
   openclass check <course> <lesson> [scene]    validate scenes and quiz.json (exit 1 on problems)
   openclass still <course> <lesson> <scene> [frames,…] [--sheet]   render PNG stills of a scene
   openclass thumb <course> <lesson> <scene> <frame>   save that frame as the lesson's thumbnail.png
+  openclass export <course> [lesson] [--out F] save the finished lessons as one .oclass file, to share or keep
+  openclass import <file>                      add a .oclass file to your courses
   openclass list                               list courses and lesson status
 
 Options: --home <dir>   the course folder (default ~/OpenClass)
@@ -27,7 +29,7 @@ const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     home: { type: "string" }, port: { type: "string" }, open: { type: "boolean" }, timeout: { type: "string" },
-    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" }, "suggest-video": { type: "boolean" }, later: { type: "boolean" }, voice: { type: "string" }, engine: { type: "string" },
+    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" }, "suggest-video": { type: "boolean" }, later: { type: "boolean" }, out: { type: "string" }, json: { type: "boolean" }, voice: { type: "string" }, engine: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -145,6 +147,23 @@ try {
       const { thumbnail } = await import("../engine/still.mjs");
       if (!args[2] || !/^\d+$/.test(args[3] ?? "")) fail("usage: openclass thumb <course> <lesson> <scene> <frame>");
       console.log(await thumbnail(lessonDir(args[0], args[1]), args[2], Number(args[3])));
+      break;
+    }
+    case "export": {
+      const { exportCourse } = await import("../core/oclass.mjs");
+      if (!args[0]) fail("usage: openclass export <course> [lesson] [--out F]");
+      const r = await exportCourse(home, args[0], { lesson: args[1], out: o.out });
+      if (o.json) { console.log(JSON.stringify(r)); break; }
+      console.log(`✓ ${r.lessons.length} ${r.lessons.length === 1 ? "lesson" : "lessons"}, ${(r.bytes / 1024 / 1024).toFixed(1)} MB\n${r.file}`);
+      for (const n of r.notes) console.log(`note: ${n}`);
+      if (r.skipped.length) console.log(`\nleft out, not finished:\n${r.skipped.map((s) => `- ${s.id}: ${s.problems.join("; ")}`).join("\n")}`);
+      break;
+    }
+    case "import": {
+      const { importCourse } = await import("../core/oclass.mjs");
+      if (!args[0]) fail("usage: openclass import <file>");
+      const r = importCourse(home, args[0]);
+      console.log(`✓ ${r.title}: ${r.lessons} ${r.lessons === 1 ? "lesson" : "lessons"}\n${r.slug}\n${join(home, r.slug)}`);
       break;
     }
     case "list": {

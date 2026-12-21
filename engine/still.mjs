@@ -61,6 +61,24 @@ export async function stills(dir, sceneId, frames = [], { sheet = false, scale =
   return files;
 }
 
+/** One LOCAL frame of a scene at full size, as PNG bytes. Writes nothing. */
+export async function framePng(dir, sceneId, frame) {
+  const ck = await canvasKit();
+  const { project, fonts } = loadLesson(dir);
+  const { anim, error } = loadScene(ck, dir, sceneId, fonts);
+  if (!anim) throw new Error(`${sceneId}: ${error}`);
+  const [w, h] = project.size ?? [1920, 1080];
+  const last = Math.max(0, Math.round(anim.duration() * anim.fps()) - 1);
+  const s = ck.MakeSurface(w, h), c = s.getCanvas();
+  c.clear(ck.Color(244, 243, 239, 1));
+  anim.seekFrame(Math.min(last, Math.max(0, Math.round(frame))));
+  anim.render(c, ck.LTRBRect(0, 0, w, h));
+  s.flush();
+  const bytes = Buffer.from(s.makeImageSnapshot().encodeToBytes());
+  s.delete(); anim.delete();
+  return bytes;
+}
+
 /** The lesson's thumbnail: one LOCAL frame of a scene at full size (it is also the player's poster) → <lesson>/thumbnail.png; recorded in project.json. */
 export async function thumbnail(dir, sceneId, frame) {
   const [file] = await stills(dir, sceneId, [frame], { scale: 1 });

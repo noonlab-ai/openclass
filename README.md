@@ -51,12 +51,25 @@ In Claude Code type `/openclass`; in Codex type `$openclass`:
 
 Your courses are plain folders in `~/OpenClass`.
 
+### Share a course
+
+A `.oclass` file holds a whole course: the animations, the narration, captions, quizzes and pictures. No video.
+
+```bash
+openclass export <course>        # writes <course>.oclass (or press Export on the course page)
+openclass import <file.oclass>   # adds it to your courses
+```
+
+Only finished lessons go in. Scripts and build files stay with you. Import checks the whole file first and never
+replaces a course you already have.
+
 ## Develop
 
 ```bash
 git clone https://github.com/noonlab-ai/openclass && cd openclass
 npm install && npm link   # also builds the app
 npm test                  # unit tests
+npm run e2e               # browser tests
 npm run dev               # app with hot reload
 ```
 

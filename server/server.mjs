@@ -1,9 +1,11 @@
 // The local OpenClass server: JSON API, course files, fonts, CanvasKit, server-sent events and the built app.
 // No framework, no dependencies. Listens on 127.0.0.1 only.
 import http from "node:http";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createReadStream, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCourse, listCourses, readCourse, validSlug } from "../core/home.mjs";
@@ -50,6 +52,14 @@ const readBody = (req) => new Promise((ok, bad) => {
 /** The course folder as the learner knows it: ~/OpenClass when it is under their home. */
 const shown = (home) => { const h = homedir(); return home === h ? "~" : home.startsWith(h + sep) ? "~/" + home.slice(h.length + 1) : home; };
 
+/** Run `openclass export --json` on its own: drawing pictures and encoding voices would block this server. */
+const runExport = (home, slug, out) => new Promise((ok, bad) => {
+  execFile(process.execPath, [join(PKG, "bin", "openclass.mjs"), "export", slug, "--out", out, "--json", "--home", home], { maxBuffer: 16e6 }, (e, stdout, stderr) => {
+    if (e) return bad(Object.assign(new Error(stderr.trim().replace(/^✗ /, "") || e.message), { status: 422 }));
+    try { ok(JSON.parse(stdout)); } catch (err) { bad(err); }
+  });
+});
+
 /** Snapshot of every question's status, keyed "<course>/<id>". */
 function snapshot(home) {
   const m = new Map();
@@ -59,6 +69,8 @@ function snapshot(home) {
 
 export async function startServer({ home, port = 3360, appDir = join(PKG, "app", "dist"), pollMs = 1000 } = {}) {
   const clients = new Set();
+  const exports = new Map(); // id → { dir, file, name }: made, waiting to be downloaded once
+  const drop = (id) => { const x = exports.get(id); if (x) { exports.delete(id); rmSync(x.dir, { recursive: true, force: true }); } };
   let snap = snapshot(home), alive = listenerAlive(home);
   const broadcast = (ev, data) => { for (const c of clients) c.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`); };
   const timer = setInterval(() => {
@@ -92,6 +104,22 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
         try { return json(201, { slug: createCourse(home, { title: b.title, description: b.description }) }); } catch (e) { return json(400, { error: e.message }); }
       }
       if ((k = m(/^\/api\/courses\/([^/]+)$/)) && req.method === "GET") return json(200, readCourse(home, k[1]));
+      if ((k = m(/^\/api\/courses\/([^/]+)\/export$/)) && req.method === "POST") {
+        readCourse(home, k[1]);
+        const id = randomUUID(), dir = mkdtempSync(join(tmpdir(), "openclass-export-")), file = join(dir, `${k[1]}.oclass`);
+        exports.set(id, { dir, file, name: `${k[1]}.oclass` });
+        try {
+          const r = await runExport(home, k[1], file);
+          return json(200, { url: `/api/exports/${id}`, lessons: r.lessons, skipped: r.skipped, notes: r.notes });
+        } catch (e) { drop(id); throw e; }
+      }
+      if ((k = m(/^\/api\/exports\/([^/]+)$/)) && req.method === "GET") {
+        const x = exports.get(k[1]);
+        if (!x || !existsSync(x.file)) return json(404, { error: "this export was already downloaded; export again" });
+        res.writeHead(200, { "Content-Type": "application/zip", "Content-Length": statSync(x.file).size, "Content-Disposition": `attachment; filename="${x.name}"` });
+        res.on("close", () => drop(k[1]));
+        return createReadStream(x.file).pipe(res);
+      }
       if ((k = m(/^\/api\/courses\/([^/]+)\/lessons\/([^/]+)\/project$/))) {
         readCourse(home, k[1]);
         const f = under(join(home, k[1], "lessons"), `${k[2]}/project.json`);
@@ -156,6 +184,6 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
   return {
     url: `http://localhost:${actual}`,
     port: actual,
-    close: () => { clearInterval(timer); for (const c of clients) c.end(); server.close(); },
+    close: () => { clearInterval(timer); for (const c of clients) c.end(); for (const id of [...exports.keys()]) drop(id); server.close(); },
   };
 }
