@@ -78,6 +78,30 @@ export async function voiceLesson(dirIn, { scene, engine, voice, style, synth } 
   return { voiced, kept, silent };
 }
 
+/** The most tokens Kokoro speaks in one go (its context, start and end tokens included). */
+export const KOKORO_TOKENS = 512;
+
+/**
+ * Split text into as few parts as an engine can speak, each at most `max` by `size(text) → Promise<number>`: whole
+ * sentences while they fit, a sentence too long on its own at its commas, colons and dashes, and only then between words.
+ */
+export async function fitParts(text, size, max) {
+  if ((await size(text)) <= max) return [text];
+  const pieces = [/(?<=[.!?…])\s+/, /(?<=[,;:—])\s+/, /\s+/].map((at) => text.split(at).filter(Boolean)).find((p) => p.length > 1);
+  if (!pieces) throw new Error(`too long to speak, even alone: "${text}"`);
+  const parts = [];
+  let cur = "";
+  for (const piece of pieces) {
+    const joined = cur ? `${cur} ${piece}` : piece;
+    if ((await size(joined)) <= max) { cur = joined; continue; }
+    if (cur) parts.push(cur);
+    cur = piece;
+    if ((await size(piece)) > max) { parts.push(...(await fitParts(piece, size, max))); cur = ""; }
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+
 /** Kokoro-82M on the CPU (English voices; no style). Optional install (~285 MB with onnxruntime, see optional()); the model
  *  (~90 MB) downloads once into ~/.openclass/models. */
 async function kokoro() {
@@ -85,10 +109,37 @@ async function kokoro() {
   env.cacheDir = join(homedir(), ".openclass", "models");
   if (!existsSync(join(env.cacheDir, "onnx-community"))) console.error("openclass: downloading the Kokoro voice model (~90 MB, once)…");
   const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
+  // generate() tokenizes with truncation on: past KOKORO_TOKENS the rest of the text is dropped without a word, and the
+  // clip just stops mid-sentence. kokoro-js does not export its phonemizer, so the tokenizer is wrapped to count a
+  // text's tokens (measuring stops before the model runs) and to refuse, never truncate, a text that is too long.
+  const tokenize = tts.tokenizer, MEASURED = Symbol("measured");
+  let measuring = false, tokens = 0;
+  tts.tokenizer = (phonemes, opts) => {
+    const out = tokenize(phonemes, { ...opts, truncation: false });
+    tokens = out.input_ids.dims.at(-1);
+    if (measuring) throw MEASURED;
+    if (tokens > KOKORO_TOKENS) throw new Error(`Kokoro: ${tokens} tokens, more than it can speak at once (${KOKORO_TOKENS})`);
+    return out;
+  };
+  const size = async (text, voice) => {
+    measuring = true;
+    try { await tts.generate(text, { voice }); } catch (e) { if (e !== MEASURED) throw e; } finally { measuring = false; }
+    return tokens;
+  };
   const synth = async (text, voice) => {
     if (!(voice in tts.voices)) throw new Error(`unknown voice "${voice}". Voices: ${Object.keys(tts.voices).join(", ")}`);
-    const out = await tts.generate(text, { voice });
-    return { audio: out.audio, rate: out.sampling_rate };
+    // Each part is spoken on its own and the clips are joined as they come: Kokoro starts and ends a clip with about
+    // a third and half a second of quiet, which together sound like the pause between two sentences.
+    const clips = [];
+    let rate = 24000;
+    for (const part of await fitParts(text, (t) => size(t, voice), KOKORO_TOKENS)) {
+      const out = await tts.generate(part, { voice });
+      clips.push(out.audio);
+      rate = out.sampling_rate;
+    }
+    const audio = new Float32Array(clips.reduce((n, c) => n + c.length, 0));
+    clips.reduce((at, c) => (audio.set(c, at), at + c.length), 0);
+    return { audio, rate };
   };
   // Release the ONNX session: exiting with it open aborts the process (onnxruntime-node).
   synth.dispose = () => tts.model.dispose();
