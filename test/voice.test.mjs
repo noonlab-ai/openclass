@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLesson } from "../engine/build.mjs";
 import { section } from "../core/context.mjs";
-import { readWav, voiceLesson, ENGINES, LEAD, TAIL, GEMINI_TTS_MODEL, GEMINI_CHECK_MODEL } from "../engine/voice.mjs";
+import { readWav, voiceLesson, fitParts, ENGINES, LEAD, TAIL, GEMINI_TTS_MODEL, GEMINI_CHECK_MODEL } from "../engine/voice.mjs";
 
 const RATE = 24000;
 /** A fake voice: one second of tone per 10 characters, so lengths are predictable. */
@@ -309,4 +309,33 @@ writeFileSync(new URL("beats.json", import.meta.url), JSON.stringify({ frames, b
     expect(r.failed.map((f) => f.id)).toEqual(["timed"]);
     expect(r.failed[0].error).toMatch(/"Lsat the device" is not in the narration of scene "timed"/);
   }, 120_000);
+});
+
+describe("fitParts", () => {
+  const size = async (t) => t.length; // one token per character
+
+  it("keeps text that fits whole", async () => {
+    expect(await fitParts("One. Two.", size, 20)).toEqual(["One. Two."]);
+  });
+
+  it("packs whole sentences into as few parts as fit, dropping none", async () => {
+    const text = "First sentence here. Second one. Third sentence is longer. Fourth.";
+    const parts = await fitParts(text, size, 35);
+    expect(parts).toEqual(["First sentence here. Second one.", "Third sentence is longer. Fourth."]);
+    expect(parts.join(" ")).toBe(text);
+  });
+
+  it("splits a sentence too long on its own at commas, then between words", async () => {
+    expect(await fitParts("Short. A long one, with a clause, and more.", size, 18))
+      .toEqual(["Short.", "A long one,", "with a clause,", "and more."]);
+    expect(await fitParts("aaaa bbbb cccc dddd", size, 9)).toEqual(["aaaa bbbb", "cccc dddd"]);
+  });
+
+  it("does not split numbers like 1.0 as sentences", async () => {
+    expect(await fitParts("Tag 1.0 is here. Done now.", size, 17)).toEqual(["Tag 1.0 is here.", "Done now."]);
+  });
+
+  it("says so when one word is too long", async () => {
+    await expect(fitParts("Supercalifragilistic", size, 5)).rejects.toThrow(/too long to speak/);
+  });
 });
